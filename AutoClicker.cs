@@ -325,10 +325,10 @@ namespace RobloxAutoClicker
         public const double PopupX1 = 0.614;
         public const double PopupY1 = 0.725;
 
-        public const double RushX0 = 0.828;
-        public const double RushY0 = 0.765;
-        public const double RushX1 = 0.882;
-        public const double RushY1 = 0.789;
+        public const double RushX0 = 0.785;
+        public const double RushY0 = 0.690;
+        public const double RushX1 = 0.900;
+        public const double RushY1 = 0.805;
 
         public const double DailyCloseX0 = 0.752;
         public const double DailyCloseY0 = 0.250;
@@ -344,7 +344,8 @@ namespace RobloxAutoClicker
         public const double SafeTrainY = 0.420;
 
         public const double GoldThreshold = 0.40;
-        public const double RushThreshold = 0.45;
+        public const double RushThreshold = 0.04;
+        public const double RushCustomThreshold = 0.45;
         public const double CloseThreshold = 0.45;
 
         public static bool IsGoldRebirthColor(Color c)
@@ -461,14 +462,83 @@ namespace RobloxAutoClicker
             return ComputeColorRatioOnScreen(screenRegion, IsGoldRebirthColor);
         }
 
+        public static double ComputeRushTargetFromBitmap(Bitmap bmp, Rectangle region, Point screenOffset, out Point centroid)
+        {
+            centroid = new Point(screenOffset.X + region.Left + region.Width / 2, screenOffset.Y + region.Top + region.Height / 2);
+            Rectangle clipped = Rectangle.Intersect(region, new Rectangle(0, 0, bmp.Width, bmp.Height));
+            if (clipped.Width < 4 || clipped.Height < 4)
+            {
+                return 0.0;
+            }
+
+            const int cols = 24;
+            const int rows = 16;
+            int hits = 0;
+            int total = 0;
+            long sumX = 0;
+            long sumY = 0;
+
+            for (int r = 0; r < rows; r++)
+            {
+                int y = clipped.Top + (int)((clipped.Height * (r + 0.5)) / rows);
+                if (y >= bmp.Height) y = bmp.Height - 1;
+                for (int c = 0; c < cols; c++)
+                {
+                    int x = clipped.Left + (int)((clipped.Width * (c + 0.5)) / cols);
+                    if (x >= bmp.Width) x = bmp.Width - 1;
+                    Color px = bmp.GetPixel(x, y);
+                    total++;
+                    if (IsStrengthRushReadyColor(px))
+                    {
+                        hits++;
+                        sumX += x;
+                        sumY += y;
+                    }
+                }
+            }
+
+            if (hits > 0)
+            {
+                centroid = new Point(screenOffset.X + (int)(sumX / hits), screenOffset.Y + (int)(sumY / hits));
+            }
+            return total > 0 ? ((double)hits / total) : 0.0;
+        }
+
+        public static double ComputeRushTargetOnScreen(Rectangle screenRegion, out Point centroid)
+        {
+            centroid = new Point(screenRegion.Left + screenRegion.Width / 2, screenRegion.Top + screenRegion.Height / 2);
+            if (screenRegion.Width < 4 || screenRegion.Height < 4)
+            {
+                return 0.0;
+            }
+
+            try
+            {
+                using (Bitmap bmp = new Bitmap(screenRegion.Width, screenRegion.Height, PixelFormat.Format32bppArgb))
+                {
+                    using (Graphics g = Graphics.FromImage(bmp))
+                    {
+                        g.CopyFromScreen(screenRegion.Left, screenRegion.Top, 0, 0, screenRegion.Size, CopyPixelOperation.SourceCopy);
+                    }
+                    return ComputeRushTargetFromBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height), screenRegion.Location, out centroid);
+                }
+            }
+            catch
+            {
+                return 0.0;
+            }
+        }
+
         public static double ComputeRushRatioFromBitmap(Bitmap bmp, Rectangle region)
         {
-            return ComputeColorRatioFromBitmap(bmp, region, IsStrengthRushReadyColor);
+            Point dummy;
+            return ComputeRushTargetFromBitmap(bmp, region, Point.Empty, out dummy);
         }
 
         public static double ComputeRushRatioOnScreen(Rectangle screenRegion)
         {
-            return ComputeColorRatioOnScreen(screenRegion, IsStrengthRushReadyColor);
+            Point dummy;
+            return ComputeRushTargetOnScreen(screenRegion, out dummy);
         }
 
         public static double ComputeCloseRatioFromBitmap(Bitmap bmp, Rectangle region)
@@ -1869,16 +1939,21 @@ namespace RobloxAutoClicker
                             if (autoRush && (nowMs - lastRushClickedAt >= 5000))
                             {
                                 Rectangle rushRegion = GetStrengthRushRegion(clientRect);
-                                double rushRatio = RebirthDetector.ComputeRushRatioOnScreen(rushRegion);
-                                if (rushRatio >= RebirthDetector.RushThreshold)
+                                Point rushCentroid;
+                                double rushRatio = RebirthDetector.ComputeRushTargetOnScreen(rushRegion, out rushCentroid);
+                                double threshold = config.HasCustomStrengthRush
+                                    ? RebirthDetector.RushCustomThreshold
+                                    : RebirthDetector.RushThreshold;
+
+                                if (rushRatio >= threshold)
                                 {
                                     liveStatusState = 2;
                                     liveStatusText = "AKTIF — STRENGTH RUSH +10X";
-                                    liveLogText = "Strength Rush +10X siap! Mengklik tombol...";
+                                    liveLogText = "Strength Rush +10X siap! Mengklik CLAIM...";
 
                                     Point rushCenter = config.HasCustomStrengthRush
                                         ? config.CustomStrengthRush
-                                        : GetRegionCenter(rushRegion);
+                                        : rushCentroid;
 
                                     if (ClickUiTarget(rushCenter, token))
                                     {
