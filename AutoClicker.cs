@@ -1620,14 +1620,14 @@ namespace RobloxAutoClicker
             {
                 if (hasPrev)
                 {
-                    NativeMethods.SetCursorPos(prev.X, prev.Y);
+                    NativeMethods.MoveCursorAndNudge(prev.X, prev.Y);
                 }
                 return false;
             }
 
             if (hasPrev)
             {
-                NativeMethods.SetCursorPos(prev.X, prev.Y);
+                NativeMethods.MoveCursorAndNudge(prev.X, prev.Y);
             }
             return true;
         }
@@ -1974,6 +1974,10 @@ namespace RobloxAutoClicker
                                             liveLogText = "Strength Rush +10X diaktifkan! Lanjut training...";
                                         }
                                     }
+
+                                    Point trainBack = ResolveTrainPoint(clientRect, startCursor, fromHotkey);
+                                    NativeMethods.MoveCursorAndNudge(trainBack.X, trainBack.Y);
+                                    positionedForTrain = true;
 
                                     nextClickAt = sw.ElapsedMilliseconds + 100;
                                     lastRebirthCheckAt = sw.ElapsedMilliseconds;
