@@ -743,7 +743,7 @@ namespace RobloxAutoClicker
 
         private void InitializeUI()
         {
-            this.Text = "Auto Clicker + Auto Rebirth V2.5 (Alt + V)";
+            this.Text = "Auto Clicker + Auto Rebirth V2.8 (Alt + V)";
             this.ClientSize = new Size(380, 648);
             this.KeyPreview = true;
             this.KeyDown += MainForm_KeyDown;
@@ -1108,7 +1108,7 @@ namespace RobloxAutoClicker
                 hotkeyBadgeLabel.ForeColor = Color.FromArgb(175, 175, 195);
             }
             toggleButton.Text = isRunning ? ("Berhenti (" + hk + ")") : ("Mulai (" + hk + ")");
-            this.Text = "Auto Clicker + Auto Rebirth V2.5 (" + hk + ")";
+            this.Text = "Auto Clicker + Auto Rebirth V2.8 (" + hk + ")";
         }
 
         private void HotkeyButton_Click(object sender, EventArgs e)
