@@ -350,11 +350,15 @@ namespace RobloxAutoClicker
 
         public static bool IsStrengthRushReadyColor(Color c)
         {
-            // When ON (countdown active), the button fill is dark (R<75, G<45, B<35).
-            // When ready to activate, it shows a bright colored button (orange/green/blue/gold).
-            int max = Math.Max(c.R, Math.Max(c.G, c.B));
-            int min = Math.Min(c.R, Math.Min(c.G, c.B));
-            return max >= 110 && (max - min) >= 35;
+            // Matches the exact terracotta/orange STRENGTH RUSH button (~RGB 170-185, 72-93, 27-49) plus hover brightening.
+            // Rejects gold Rebirth buttons (R-G <= 55), dark ON timer, and yellow/blue/green background UI.
+            int rg = c.R - c.G;
+            int gb = c.G - c.B;
+            return c.R >= 140 && c.R <= 235 &&
+                   c.G >= 55 && c.G <= 125 &&
+                   c.B >= 15 && c.B <= 75 &&
+                   rg >= 60 &&
+                   gb >= 20;
         }
 
         public static Rectangle GetNormalizedRect(Rectangle clientRect, double x0, double y0, double x1, double y1)
