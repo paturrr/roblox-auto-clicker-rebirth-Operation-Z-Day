@@ -23,6 +23,7 @@ namespace RobloxAutoClicker
         public const uint VK_1 = 0x31;
         public const uint VK_2 = 0x32;
         public const uint VK_3 = 0x33;
+        public const uint VK_4 = 0x34;
         public const int VK_MENU = 0x12;
 
         public const uint INPUT_MOUSE = 0;
@@ -324,10 +325,16 @@ namespace RobloxAutoClicker
         public const double PopupX1 = 0.614;
         public const double PopupY1 = 0.725;
 
+        public const double RushX0 = 0.828;
+        public const double RushY0 = 0.765;
+        public const double RushX1 = 0.882;
+        public const double RushY1 = 0.789;
+
         public const double SafeTrainX = 0.500;
         public const double SafeTrainY = 0.420;
 
         public const double GoldThreshold = 0.40;
+        public const double RushThreshold = 0.45;
 
         public static bool IsGoldRebirthColor(Color c)
         {
@@ -339,6 +346,15 @@ namespace RobloxAutoClicker
                    c.B >= 20 && c.B <= 105 &&
                    rg >= 8 && rg <= 60 &&
                    gb >= 40;
+        }
+
+        public static bool IsStrengthRushReadyColor(Color c)
+        {
+            // When ON (countdown active), the button fill is dark (R<75, G<45, B<35).
+            // When ready to activate, it shows a bright colored button (orange/green/blue/gold).
+            int max = Math.Max(c.R, Math.Max(c.G, c.B));
+            int min = Math.Min(c.R, Math.Min(c.G, c.B));
+            return max >= 110 && (max - min) >= 35;
         }
 
         public static Rectangle GetNormalizedRect(Rectangle clientRect, double x0, double y0, double x1, double y1)
@@ -357,7 +373,7 @@ namespace RobloxAutoClicker
             return new Rectangle(center.X - halfW, center.Y - halfH, halfW * 2, halfH * 2);
         }
 
-        public static double ComputeGoldRatioFromBitmap(Bitmap bmp, Rectangle region)
+        public static double ComputeColorRatioFromBitmap(Bitmap bmp, Rectangle region, Func<Color, bool> predicate)
         {
             Rectangle clipped = Rectangle.Intersect(region, new Rectangle(0, 0, bmp.Width, bmp.Height));
             if (clipped.Width < 4 || clipped.Height < 4)
@@ -380,7 +396,7 @@ namespace RobloxAutoClicker
                     if (x >= bmp.Width) x = bmp.Width - 1;
                     Color px = bmp.GetPixel(x, y);
                     total++;
-                    if (IsGoldRebirthColor(px))
+                    if (predicate(px))
                     {
                         hits++;
                     }
@@ -390,7 +406,7 @@ namespace RobloxAutoClicker
             return total > 0 ? ((double)hits / total) : 0.0;
         }
 
-        public static double ComputeGoldRatioOnScreen(Rectangle screenRegion)
+        public static double ComputeColorRatioOnScreen(Rectangle screenRegion, Func<Color, bool> predicate)
         {
             if (screenRegion.Width < 4 || screenRegion.Height < 4)
             {
@@ -405,13 +421,33 @@ namespace RobloxAutoClicker
                     {
                         g.CopyFromScreen(screenRegion.Left, screenRegion.Top, 0, 0, screenRegion.Size, CopyPixelOperation.SourceCopy);
                     }
-                    return ComputeGoldRatioFromBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
+                    return ComputeColorRatioFromBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height), predicate);
                 }
             }
             catch
             {
                 return 0.0;
             }
+        }
+
+        public static double ComputeGoldRatioFromBitmap(Bitmap bmp, Rectangle region)
+        {
+            return ComputeColorRatioFromBitmap(bmp, region, IsGoldRebirthColor);
+        }
+
+        public static double ComputeGoldRatioOnScreen(Rectangle screenRegion)
+        {
+            return ComputeColorRatioOnScreen(screenRegion, IsGoldRebirthColor);
+        }
+
+        public static double ComputeRushRatioFromBitmap(Bitmap bmp, Rectangle region)
+        {
+            return ComputeColorRatioFromBitmap(bmp, region, IsStrengthRushReadyColor);
+        }
+
+        public static double ComputeRushRatioOnScreen(Rectangle screenRegion)
+        {
+            return ComputeColorRatioOnScreen(screenRegion, IsStrengthRushReadyColor);
         }
     }
 
@@ -423,6 +459,7 @@ namespace RobloxAutoClicker
         public int MouseButtonIndex = 0; // 0 = Left, 1 = Right
         public bool OnlyWhenRobloxActive = true;
         public bool BackgroundClick = false;
+        public bool AutoStrengthRush = true;
         public bool TopMost = false;
         public string MonitorDeviceName = "";
         public uint ToggleModifiers = NativeMethods.MOD_ALT;
@@ -434,6 +471,8 @@ namespace RobloxAutoClicker
         public Point CustomBottomRebirth;
         public bool HasCustomPopupRebirth;
         public Point CustomPopupRebirth;
+        public bool HasCustomStrengthRush;
+        public Point CustomStrengthRush;
 
         public static string GetConfigPath()
         {
@@ -452,6 +491,7 @@ namespace RobloxAutoClicker
                 lines.Add("MouseButtonIndex=" + MouseButtonIndex);
                 lines.Add("OnlyWhenRobloxActive=" + (OnlyWhenRobloxActive ? "1" : "0"));
                 lines.Add("BackgroundClick=" + (BackgroundClick ? "1" : "0"));
+                lines.Add("AutoStrengthRush=" + (AutoStrengthRush ? "1" : "0"));
                 lines.Add("TopMost=" + (TopMost ? "1" : "0"));
                 lines.Add("MonitorDeviceName=" + (MonitorDeviceName ?? ""));
                 lines.Add("ToggleModifiers=" + ToggleModifiers);
@@ -467,6 +507,10 @@ namespace RobloxAutoClicker
                 if (HasCustomPopupRebirth)
                 {
                     lines.Add("CustomPopupRebirth=" + CustomPopupRebirth.X + "," + CustomPopupRebirth.Y);
+                }
+                if (HasCustomStrengthRush)
+                {
+                    lines.Add("CustomStrengthRush=" + CustomStrengthRush.X + "," + CustomStrengthRush.Y);
                 }
                 File.WriteAllLines(GetConfigPath(), lines.ToArray(), Encoding.UTF8);
             }
@@ -504,6 +548,7 @@ namespace RobloxAutoClicker
                     else if (key == "MouseButtonIndex" && int.TryParse(val, out n) && (n == 0 || n == 1)) cfg.MouseButtonIndex = n;
                     else if (key == "OnlyWhenRobloxActive") cfg.OnlyWhenRobloxActive = (val == "1");
                     else if (key == "BackgroundClick") cfg.BackgroundClick = (val == "1");
+                    else if (key == "AutoStrengthRush") cfg.AutoStrengthRush = (val == "1");
                     else if (key == "TopMost") cfg.TopMost = (val == "1");
                     else if (key == "MonitorDeviceName") cfg.MonitorDeviceName = val;
                     else if (key == "ToggleModifiers" && uint.TryParse(val, out un)) cfg.ToggleModifiers = (un & (NativeMethods.MOD_ALT | NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT));
@@ -511,6 +556,7 @@ namespace RobloxAutoClicker
                     else if (key == "CustomTrain" && TryParsePoint(val, out p)) { cfg.HasCustomTrain = true; cfg.CustomTrain = p; }
                     else if (key == "CustomBottomRebirth" && TryParsePoint(val, out p)) { cfg.HasCustomBottomRebirth = true; cfg.CustomBottomRebirth = p; }
                     else if (key == "CustomPopupRebirth" && TryParsePoint(val, out p)) { cfg.HasCustomPopupRebirth = true; cfg.CustomPopupRebirth = p; }
+                    else if (key == "CustomStrengthRush" && TryParsePoint(val, out p)) { cfg.HasCustomStrengthRush = true; cfg.CustomStrengthRush = p; }
                 }
             }
             catch
@@ -540,6 +586,7 @@ namespace RobloxAutoClicker
         private const int HOTKEY_CAL_TRAIN = 0xA102;
         private const int HOTKEY_CAL_BOTTOM = 0xA103;
         private const int HOTKEY_CAL_POPUP = 0xA104;
+        private const int HOTKEY_CAL_RUSH = 0xA105;
 
         private Panel statusPanel;
         private Label statusLabel;
@@ -553,6 +600,7 @@ namespace RobloxAutoClicker
         private List<string> monitorDevices = new List<string>();
         private CheckBox onlyRobloxCheck;
         private CheckBox backgroundClickCheck;
+        private CheckBox autoStrengthRushCheck;
         private CheckBox topMostCheck;
         private Button hotkeyButton;
         private bool isCapturingHotkey;
@@ -590,8 +638,8 @@ namespace RobloxAutoClicker
 
         private void InitializeUI()
         {
-            this.Text = "Auto Clicker + Auto Rebirth V2 (Alt + V)";
-            this.ClientSize = new Size(380, 582);
+            this.Text = "Auto Clicker + Auto Rebirth V3 (Alt + V)";
+            this.ClientSize = new Size(380, 622);
             this.KeyPreview = true;
             this.KeyDown += MainForm_KeyDown;
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -757,6 +805,15 @@ namespace RobloxAutoClicker
 
             y += 26;
 
+            autoStrengthRushCheck = new CheckBox();
+            autoStrengthRushCheck.Text = "Auto Strength Rush (+10X) saat siap";
+            autoStrengthRushCheck.Location = new Point(18, y);
+            autoStrengthRushCheck.Size = new Size(346, 24);
+            autoStrengthRushCheck.CheckedChanged += SettingsChanged;
+            this.Controls.Add(autoStrengthRushCheck);
+
+            y += 26;
+
             topMostCheck = new CheckBox();
             topMostCheck.Text = "Selalu di atas layar (Always on Top)";
             topMostCheck.Location = new Point(18, y);
@@ -767,21 +824,21 @@ namespace RobloxAutoClicker
             y += 32;
 
             calGroup = new GroupBox();
-            calGroup.Text = "Deteksi Tombol Rebirth (Otomatis / Kalibrasi Opsional)";
+            calGroup.Text = "Deteksi Tombol (Otomatis / Kalibrasi Opsional)";
             calGroup.ForeColor = Color.FromArgb(190, 200, 220);
             calGroup.Location = new Point(16, y);
-            calGroup.Size = new Size(348, 122);
+            calGroup.Size = new Size(348, 136);
 
             calInfoLabel = new Label();
             calInfoLabel.Location = new Point(12, 22);
-            calInfoLabel.Size = new Size(324, 62);
+            calInfoLabel.Size = new Size(324, 76);
             calInfoLabel.Font = new Font("Segoe UI", 8.3f, FontStyle.Regular);
             calInfoLabel.ForeColor = Color.FromArgb(180, 185, 205);
             calGroup.Controls.Add(calInfoLabel);
 
             resetCalButton = new Button();
             resetCalButton.Text = "Reset ke Deteksi Otomatis";
-            resetCalButton.Location = new Point(12, 86);
+            resetCalButton.Location = new Point(12, 100);
             resetCalButton.Size = new Size(324, 26);
             resetCalButton.FlatStyle = FlatStyle.Flat;
             resetCalButton.FlatAppearance.BorderColor = Color.FromArgb(70, 75, 95);
@@ -794,7 +851,7 @@ namespace RobloxAutoClicker
 
             this.Controls.Add(calGroup);
 
-            y += 132;
+            y += 146;
 
             statsLabel = new Label();
             statsLabel.Text = "Total klik: 0   |   Total Rebirth: 0";
@@ -903,6 +960,7 @@ namespace RobloxAutoClicker
             PopulateMonitors(config.MonitorDeviceName);
             onlyRobloxCheck.Checked = config.OnlyWhenRobloxActive;
             backgroundClickCheck.Checked = config.BackgroundClick;
+            autoStrengthRushCheck.Checked = config.AutoStrengthRush;
             topMostCheck.Checked = config.TopMost;
             this.TopMost = config.TopMost;
             UpdateCpsLabel();
@@ -935,7 +993,7 @@ namespace RobloxAutoClicker
                 hotkeyBadgeLabel.ForeColor = Color.FromArgb(175, 175, 195);
             }
             toggleButton.Text = isRunning ? ("Berhenti (" + hk + ")") : ("Mulai (" + hk + ")");
-            this.Text = "Auto Clicker + Auto Rebirth V2 (" + hk + ")";
+            this.Text = "Auto Clicker + Auto Rebirth V3 (" + hk + ")";
         }
 
         private void HotkeyButton_Click(object sender, EventArgs e)
@@ -1018,6 +1076,7 @@ namespace RobloxAutoClicker
                 : "";
             config.OnlyWhenRobloxActive = onlyRobloxCheck.Checked;
             config.BackgroundClick = backgroundClickCheck.Checked;
+            config.AutoStrengthRush = autoStrengthRushCheck.Checked;
             config.TopMost = topMostCheck.Checked;
             this.TopMost = config.TopMost;
             UpdateCpsLabel();
@@ -1042,10 +1101,13 @@ namespace RobloxAutoClicker
             string sPopup = config.HasCustomPopupRebirth
                 ? string.Format("({0},{1})", config.CustomPopupRebirth.X, config.CustomPopupRebirth.Y)
                 : "Auto";
+            string sRush = config.HasCustomStrengthRush
+                ? string.Format("({0},{1})", config.CustomStrengthRush.X, config.CustomStrengthRush.Y)
+                : "Auto";
 
             calInfoLabel.Text = string.Format(
-                "Alt+1 Titik Train  : {0}\r\nAlt+2 Rebirth Bawah: {1}\r\nAlt+3 Rebirth Popup: {2}\r\n(Default sudah otomatis mengikuti jendela Roblox)",
-                sTrain, sBottom, sPopup);
+                "Alt+1 Titik Train   : {0}\r\nAlt+2 Rebirth Bawah : {1}\r\nAlt+3 Rebirth Popup : {2}\r\nAlt+4 Strength Rush : {3}",
+                sTrain, sBottom, sPopup, sRush);
         }
 
         private void ResetCalButton_Click(object sender, EventArgs e)
@@ -1053,6 +1115,7 @@ namespace RobloxAutoClicker
             config.HasCustomTrain = false;
             config.HasCustomBottomRebirth = false;
             config.HasCustomPopupRebirth = false;
+            config.HasCustomStrengthRush = false;
             config.Save();
             UpdateCalibrationLabel();
             liveLogText = "Kalibrasi direset ke Deteksi Otomatis.";
@@ -1118,7 +1181,8 @@ namespace RobloxAutoClicker
                 bool r1 = NativeMethods.RegisterHotKey(this.Handle, HOTKEY_CAL_TRAIN, NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_1);
                 bool r2 = NativeMethods.RegisterHotKey(this.Handle, HOTKEY_CAL_BOTTOM, NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_2);
                 bool r3 = NativeMethods.RegisterHotKey(this.Handle, HOTKEY_CAL_POPUP, NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_3);
-                hotkeysCalRegistered = r1 || r2 || r3;
+                bool r4 = NativeMethods.RegisterHotKey(this.Handle, HOTKEY_CAL_RUSH, NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_4);
+                hotkeysCalRegistered = r1 || r2 || r3 || r4;
             }
         }
 
@@ -1132,7 +1196,7 @@ namespace RobloxAutoClicker
                     ToggleRunning(true);
                     return;
                 }
-                if (id == HOTKEY_CAL_TRAIN || id == HOTKEY_CAL_BOTTOM || id == HOTKEY_CAL_POPUP)
+                if (id == HOTKEY_CAL_TRAIN || id == HOTKEY_CAL_BOTTOM || id == HOTKEY_CAL_POPUP || id == HOTKEY_CAL_RUSH)
                 {
                     HandleCalibrationHotkey(id);
                     return;
@@ -1168,6 +1232,12 @@ namespace RobloxAutoClicker
                 config.CustomPopupRebirth = p;
                 liveLogText = string.Format("Tombol Rebirth Popup disimpan di ({0}, {1})", p.X, p.Y);
             }
+            else if (id == HOTKEY_CAL_RUSH)
+            {
+                config.HasCustomStrengthRush = true;
+                config.CustomStrengthRush = p;
+                liveLogText = string.Format("Tombol Strength Rush disimpan di ({0}, {1})", p.X, p.Y);
+            }
 
             config.Save();
             UpdateCalibrationLabel();
@@ -1202,6 +1272,7 @@ namespace RobloxAutoClicker
                     : "";
                 bool onlyRoblox = onlyRobloxCheck.Checked;
                 bool bgClick = backgroundClickCheck.Checked;
+                bool autoRush = autoStrengthRushCheck.Checked;
 
                 NativeMethods.POINT startCursor;
                 NativeMethods.GetCursorPos(out startCursor);
@@ -1212,6 +1283,7 @@ namespace RobloxAutoClicker
                 intervalInput.Enabled = false;
                 buttonCombo.Enabled = false;
                 monitorCombo.Enabled = false;
+                autoStrengthRushCheck.Enabled = false;
 
                 liveStatusState = 1;
                 liveStatusText = autoRebirthMode
@@ -1230,7 +1302,7 @@ namespace RobloxAutoClicker
 
                 workerThread = new Thread(delegate()
                 {
-                    RunWorker(autoRebirthMode, intervalMs, useRightClick, targetMonitor, onlyRoblox, bgClick, fromHotkey, capturedTrain, token);
+                    RunWorker(autoRebirthMode, intervalMs, useRightClick, targetMonitor, onlyRoblox, bgClick, autoRush, fromHotkey, capturedTrain, token);
                 });
                 workerThread.IsBackground = true;
                 workerThread.Priority = ThreadPriority.AboveNormal;
@@ -1282,6 +1354,7 @@ namespace RobloxAutoClicker
                 intervalInput.Enabled = true;
                 buttonCombo.Enabled = true;
                 monitorCombo.Enabled = true;
+                autoStrengthRushCheck.Enabled = true;
                 hotkeyButton.Enabled = true;
                 toggleButton.Text = "Mulai (" + FormatHotkey(config.ToggleModifiers, config.ToggleKey) + ")";
                 toggleButton.BackColor = Color.FromArgb(62, 130, 246);
@@ -1342,6 +1415,20 @@ namespace RobloxAutoClicker
                 RebirthDetector.PopupY0,
                 RebirthDetector.PopupX1,
                 RebirthDetector.PopupY1);
+        }
+
+        private Rectangle GetStrengthRushRegion(Rectangle clientRect)
+        {
+            if (config.HasCustomStrengthRush && (clientRect.IsEmpty || clientRect.Contains(config.CustomStrengthRush)))
+            {
+                return RebirthDetector.GetCenteredRect(config.CustomStrengthRush, 28, 10);
+            }
+            return RebirthDetector.GetNormalizedRect(
+                clientRect,
+                RebirthDetector.RushX0,
+                RebirthDetector.RushY0,
+                RebirthDetector.RushX1,
+                RebirthDetector.RushY1);
         }
 
         private Point GetRegionCenter(Rectangle r)
@@ -1446,6 +1533,7 @@ namespace RobloxAutoClicker
             string targetMonitor,
             bool onlyRoblox,
             bool bgClick,
+            bool autoRush,
             bool fromHotkey,
             Point startCursor,
             CancellationToken token)
@@ -1481,6 +1569,7 @@ namespace RobloxAutoClicker
                 Stopwatch sw = Stopwatch.StartNew();
                 long nextClickAt = sw.ElapsedMilliseconds;
                 long lastRebirthCheckAt = -checkEveryMs;
+                long lastRushClickedAt = -10000;
                 bool positionedForTrain = false;
 
                 while (!token.IsCancellationRequested)
@@ -1649,6 +1738,37 @@ namespace RobloxAutoClicker
                                 lastRebirthCheckAt = sw.ElapsedMilliseconds;
                                 continue;
                             }
+
+                            if (autoRush && (nowMs - lastRushClickedAt >= 5000))
+                            {
+                                Rectangle rushRegion = GetStrengthRushRegion(clientRect);
+                                double rushRatio = RebirthDetector.ComputeRushRatioOnScreen(rushRegion);
+                                if (rushRatio >= RebirthDetector.RushThreshold)
+                                {
+                                    liveStatusState = 2;
+                                    liveStatusText = "AKTIF — STRENGTH RUSH +10X";
+                                    liveLogText = "Strength Rush +10X siap! Mengklik tombol...";
+
+                                    Point rushCenter = config.HasCustomStrengthRush
+                                        ? config.CustomStrengthRush
+                                        : GetRegionCenter(rushRegion);
+
+                                    if (ClickUiTarget(rushCenter, token))
+                                    {
+                                        lastRushClickedAt = sw.ElapsedMilliseconds;
+                                        liveLogText = "Strength Rush +10X diaktifkan! Lanjut training...";
+                                        token.WaitHandle.WaitOne(350);
+
+                                        Point trainBack = ResolveTrainPoint(clientRect, startCursor, fromHotkey);
+                                        NativeMethods.MoveCursorAndNudge(trainBack.X, trainBack.Y);
+                                        positionedForTrain = true;
+                                    }
+
+                                    nextClickAt = sw.ElapsedMilliseconds + 100;
+                                    lastRebirthCheckAt = sw.ElapsedMilliseconds;
+                                    continue;
+                                }
+                            }
                         }
 
                         // Normal 50ms training click
@@ -1700,6 +1820,7 @@ namespace RobloxAutoClicker
                 NativeMethods.UnregisterHotKey(this.Handle, HOTKEY_CAL_TRAIN);
                 NativeMethods.UnregisterHotKey(this.Handle, HOTKEY_CAL_BOTTOM);
                 NativeMethods.UnregisterHotKey(this.Handle, HOTKEY_CAL_POPUP);
+                NativeMethods.UnregisterHotKey(this.Handle, HOTKEY_CAL_RUSH);
                 hotkeysCalRegistered = false;
             }
             base.OnHandleDestroyed(e);
@@ -1757,11 +1878,13 @@ namespace RobloxAutoClicker
                         Rectangle full = new Rectangle(0, 0, bmp.Width, bmp.Height);
                         Rectangle bottomR = RebirthDetector.GetNormalizedRect(full, RebirthDetector.BottomX0, RebirthDetector.BottomY0, RebirthDetector.BottomX1, RebirthDetector.BottomY1);
                         Rectangle popupR = RebirthDetector.GetNormalizedRect(full, RebirthDetector.PopupX0, RebirthDetector.PopupY0, RebirthDetector.PopupX1, RebirthDetector.PopupY1);
+                        Rectangle rushR = RebirthDetector.GetNormalizedRect(full, RebirthDetector.RushX0, RebirthDetector.RushY0, RebirthDetector.RushX1, RebirthDetector.RushY1);
                         double br = RebirthDetector.ComputeGoldRatioFromBitmap(bmp, bottomR);
                         double pr = RebirthDetector.ComputeGoldRatioFromBitmap(bmp, popupR);
+                        double rr = RebirthDetector.ComputeRushRatioFromBitmap(bmp, rushR);
                         string state = (pr >= RebirthDetector.GoldThreshold) ? "POPUP_REBIRTH" :
                                        (br >= RebirthDetector.GoldThreshold) ? "BOTTOM_REBIRTH" : "NORMAL_TRAINING";
-                        Console.WriteLine(string.Format("IMG {0}: state={1} (bottom={2:P1}, popup={3:P1})", i + 1, state, br, pr));
+                        Console.WriteLine(string.Format("IMG {0}: state={1} (bottom={2:P1}, popup={3:P1}, rushReady={4:P1})", i + 1, state, br, pr, rr));
                     }
                 }
             }
