@@ -343,7 +343,7 @@ namespace RobloxAutoClicker
         public const double SafeTrainY = 0.420;
 
         public const double GoldThreshold = 0.40;
-        public const double RushThreshold = 0.06;
+        public const double RushThreshold = 0.04;
         public const double CloseThreshold = 0.45;
 
         public static bool IsGoldRebirthColor(Color c)
@@ -510,7 +510,7 @@ namespace RobloxAutoClicker
                     int bw = maxRx - minRx + 1;
                     int bh = maxRy - minRy + 1;
                     double density = (double)hits / (bw * bh);
-                    if (bw > 16 || bh > 10 || density < 0.30)
+                    if (bw > 20 || bh > 13 || density < 0.20)
                     {
                         return 0.0;
                     }
