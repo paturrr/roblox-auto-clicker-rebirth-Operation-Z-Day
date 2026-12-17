@@ -1934,17 +1934,22 @@ namespace RobloxAutoClicker
                                     liveStatusText = "AKTIF — STRENGTH RUSH +10X";
                                     liveLogText = "Strength Rush +10X siap! Mengklik CLAIM...";
 
-                                    if (ClickUiTargetAndRestore(rushCentroid, token))
+                                    if (ClickUiTarget(rushCentroid, token))
                                     {
-                                        token.WaitHandle.WaitOne(450);
+                                        token.WaitHandle.WaitOne(200);
+
+                                        Point trainBack = ResolveTrainPoint(clientRect, startCursor, fromHotkey);
+                                        NativeMethods.MoveCursorAndNudge(trainBack.X, trainBack.Y);
+                                        positionedForTrain = true;
+
+                                        token.WaitHandle.WaitOne(250);
 
                                         Point dummyCentroid;
                                         double afterRatio = RebirthDetector.ComputeRushTargetOnScreen(rushRegion, out dummyCentroid);
                                         if (afterRatio >= RebirthDetector.RushThreshold)
                                         {
-                                            // Button is still there (e.g. WATCH AD or failed claim): back off 60s to prevent spamming
-                                            rushCooldownUntil = sw.ElapsedMilliseconds + 60000;
-                                            liveLogText = "Strength Rush belum berubah, jeda 60 detik (anti-spam).";
+                                            rushCooldownUntil = sw.ElapsedMilliseconds + 5000;
+                                            liveLogText = "Strength Rush belum berubah, coba lagi 5 detik.";
                                         }
                                         else
                                         {
@@ -1952,10 +1957,12 @@ namespace RobloxAutoClicker
                                             liveLogText = "Strength Rush +10X diaktifkan! Lanjut training...";
                                         }
                                     }
-
-                                    Point trainBack = ResolveTrainPoint(clientRect, startCursor, fromHotkey);
-                                    NativeMethods.MoveCursorAndNudge(trainBack.X, trainBack.Y);
-                                    positionedForTrain = true;
+                                    else
+                                    {
+                                        Point trainBack = ResolveTrainPoint(clientRect, startCursor, fromHotkey);
+                                        NativeMethods.MoveCursorAndNudge(trainBack.X, trainBack.Y);
+                                        positionedForTrain = true;
+                                    }
 
                                     nextClickAt = sw.ElapsedMilliseconds + 100;
                                     lastRebirthCheckAt = sw.ElapsedMilliseconds;
