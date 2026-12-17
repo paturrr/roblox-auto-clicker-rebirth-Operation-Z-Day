@@ -5,6 +5,7 @@ Auto clicker ringan untuk Windows (tanpa perlu install Python/library tambahan) 
 ## Fitur V2.5
 - **Auto Train + Auto Rebirth**: klik cepat (default `50 ms`, bisa custom) dan otomatis mendeteksi tombol emas `REBIRTH!` bawah maupun popup konfirmasi `REBIRTH!`.
 - **Auto Strength Rush (+10X)**: otomatis mengaktifkan tombol `+10X STRENGTH RUSH` saat cooldown habis dan kembali ke posisi training.
+- **Auto Close Popup (Daily / Profile)**: otomatis menutup popup `DAILY REWARD` atau `Profile` pemain lain jika tidak sengaja terbuka saat AFK.
 - **Custom Hotkey**: tombol Play/Stop (default `Alt + V`) dapat diganti langsung dari UI.
 - **Pilih Monitor**: mendukung setup multi-monitor dengan *Per-Monitor DPI Awareness*.
 - **Background Click** & **Hanya aktif saat Roblox fokus** (aman saat `Alt + Tab`).

@@ -330,11 +330,22 @@ namespace RobloxAutoClicker
         public const double RushX1 = 0.882;
         public const double RushY1 = 0.789;
 
+        public const double DailyCloseX0 = 0.752;
+        public const double DailyCloseY0 = 0.250;
+        public const double DailyCloseX1 = 0.828;
+        public const double DailyCloseY1 = 0.296;
+
+        public const double ProfileCloseX0 = 0.662;
+        public const double ProfileCloseY0 = 0.184;
+        public const double ProfileCloseX1 = 0.735;
+        public const double ProfileCloseY1 = 0.226;
+
         public const double SafeTrainX = 0.500;
         public const double SafeTrainY = 0.420;
 
         public const double GoldThreshold = 0.40;
         public const double RushThreshold = 0.45;
+        public const double CloseThreshold = 0.45;
 
         public static bool IsGoldRebirthColor(Color c)
         {
@@ -359,6 +370,12 @@ namespace RobloxAutoClicker
                    c.B >= 15 && c.B <= 75 &&
                    rg >= 60 &&
                    gb >= 20;
+        }
+
+        public static bool IsCloseRedColor(Color c)
+        {
+            // Matches the bright red CLOSE button (~RGB 188-244, 59-78, 49-79) on Daily Reward & Profile popups.
+            return c.R >= 175 && c.G <= 95 && c.B <= 90 && (c.R - c.G) >= 100 && (c.R - c.B) >= 100;
         }
 
         public static Rectangle GetNormalizedRect(Rectangle clientRect, double x0, double y0, double x1, double y1)
@@ -453,6 +470,16 @@ namespace RobloxAutoClicker
         {
             return ComputeColorRatioOnScreen(screenRegion, IsStrengthRushReadyColor);
         }
+
+        public static double ComputeCloseRatioFromBitmap(Bitmap bmp, Rectangle region)
+        {
+            return ComputeColorRatioFromBitmap(bmp, region, IsCloseRedColor);
+        }
+
+        public static double ComputeCloseRatioOnScreen(Rectangle screenRegion)
+        {
+            return ComputeColorRatioOnScreen(screenRegion, IsCloseRedColor);
+        }
     }
 
     internal class AppConfig
@@ -464,6 +491,7 @@ namespace RobloxAutoClicker
         public bool OnlyWhenRobloxActive = true;
         public bool BackgroundClick = false;
         public bool AutoStrengthRush = true;
+        public bool AutoClosePopups = true;
         public bool TopMost = false;
         public string MonitorDeviceName = "";
         public uint ToggleModifiers = NativeMethods.MOD_ALT;
@@ -496,6 +524,7 @@ namespace RobloxAutoClicker
                 lines.Add("OnlyWhenRobloxActive=" + (OnlyWhenRobloxActive ? "1" : "0"));
                 lines.Add("BackgroundClick=" + (BackgroundClick ? "1" : "0"));
                 lines.Add("AutoStrengthRush=" + (AutoStrengthRush ? "1" : "0"));
+                lines.Add("AutoClosePopups=" + (AutoClosePopups ? "1" : "0"));
                 lines.Add("TopMost=" + (TopMost ? "1" : "0"));
                 lines.Add("MonitorDeviceName=" + (MonitorDeviceName ?? ""));
                 lines.Add("ToggleModifiers=" + ToggleModifiers);
@@ -553,6 +582,7 @@ namespace RobloxAutoClicker
                     else if (key == "OnlyWhenRobloxActive") cfg.OnlyWhenRobloxActive = (val == "1");
                     else if (key == "BackgroundClick") cfg.BackgroundClick = (val == "1");
                     else if (key == "AutoStrengthRush") cfg.AutoStrengthRush = (val == "1");
+                    else if (key == "AutoClosePopups") cfg.AutoClosePopups = (val == "1");
                     else if (key == "TopMost") cfg.TopMost = (val == "1");
                     else if (key == "MonitorDeviceName") cfg.MonitorDeviceName = val;
                     else if (key == "ToggleModifiers" && uint.TryParse(val, out un)) cfg.ToggleModifiers = (un & (NativeMethods.MOD_ALT | NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT));
@@ -605,6 +635,7 @@ namespace RobloxAutoClicker
         private CheckBox onlyRobloxCheck;
         private CheckBox backgroundClickCheck;
         private CheckBox autoStrengthRushCheck;
+        private CheckBox autoClosePopupsCheck;
         private CheckBox topMostCheck;
         private Button hotkeyButton;
         private bool isCapturingHotkey;
@@ -643,7 +674,7 @@ namespace RobloxAutoClicker
         private void InitializeUI()
         {
             this.Text = "Auto Clicker + Auto Rebirth V2.5 (Alt + V)";
-            this.ClientSize = new Size(380, 622);
+            this.ClientSize = new Size(380, 648);
             this.KeyPreview = true;
             this.KeyDown += MainForm_KeyDown;
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -818,6 +849,15 @@ namespace RobloxAutoClicker
 
             y += 26;
 
+            autoClosePopupsCheck = new CheckBox();
+            autoClosePopupsCheck.Text = "Auto Close Popup (Daily / Profile)";
+            autoClosePopupsCheck.Location = new Point(18, y);
+            autoClosePopupsCheck.Size = new Size(346, 24);
+            autoClosePopupsCheck.CheckedChanged += SettingsChanged;
+            this.Controls.Add(autoClosePopupsCheck);
+
+            y += 26;
+
             topMostCheck = new CheckBox();
             topMostCheck.Text = "Selalu di atas layar (Always on Top)";
             topMostCheck.Location = new Point(18, y);
@@ -965,6 +1005,7 @@ namespace RobloxAutoClicker
             onlyRobloxCheck.Checked = config.OnlyWhenRobloxActive;
             backgroundClickCheck.Checked = config.BackgroundClick;
             autoStrengthRushCheck.Checked = config.AutoStrengthRush;
+            autoClosePopupsCheck.Checked = config.AutoClosePopups;
             topMostCheck.Checked = config.TopMost;
             this.TopMost = config.TopMost;
             UpdateCpsLabel();
@@ -1081,6 +1122,7 @@ namespace RobloxAutoClicker
             config.OnlyWhenRobloxActive = onlyRobloxCheck.Checked;
             config.BackgroundClick = backgroundClickCheck.Checked;
             config.AutoStrengthRush = autoStrengthRushCheck.Checked;
+            config.AutoClosePopups = autoClosePopupsCheck.Checked;
             config.TopMost = topMostCheck.Checked;
             this.TopMost = config.TopMost;
             UpdateCpsLabel();
@@ -1277,6 +1319,7 @@ namespace RobloxAutoClicker
                 bool onlyRoblox = onlyRobloxCheck.Checked;
                 bool bgClick = backgroundClickCheck.Checked;
                 bool autoRush = autoStrengthRushCheck.Checked;
+                bool autoClose = autoClosePopupsCheck.Checked;
 
                 NativeMethods.POINT startCursor;
                 NativeMethods.GetCursorPos(out startCursor);
@@ -1288,6 +1331,7 @@ namespace RobloxAutoClicker
                 buttonCombo.Enabled = false;
                 monitorCombo.Enabled = false;
                 autoStrengthRushCheck.Enabled = false;
+                autoClosePopupsCheck.Enabled = false;
 
                 liveStatusState = 1;
                 liveStatusText = autoRebirthMode
@@ -1306,7 +1350,7 @@ namespace RobloxAutoClicker
 
                 workerThread = new Thread(delegate()
                 {
-                    RunWorker(autoRebirthMode, intervalMs, useRightClick, targetMonitor, onlyRoblox, bgClick, autoRush, fromHotkey, capturedTrain, token);
+                    RunWorker(autoRebirthMode, intervalMs, useRightClick, targetMonitor, onlyRoblox, bgClick, autoRush, autoClose, fromHotkey, capturedTrain, token);
                 });
                 workerThread.IsBackground = true;
                 workerThread.Priority = ThreadPriority.AboveNormal;
@@ -1359,6 +1403,7 @@ namespace RobloxAutoClicker
                 buttonCombo.Enabled = true;
                 monitorCombo.Enabled = true;
                 autoStrengthRushCheck.Enabled = true;
+                autoClosePopupsCheck.Enabled = true;
                 hotkeyButton.Enabled = true;
                 toggleButton.Text = "Mulai (" + FormatHotkey(config.ToggleModifiers, config.ToggleKey) + ")";
                 toggleButton.BackColor = Color.FromArgb(62, 130, 246);
@@ -1538,6 +1583,7 @@ namespace RobloxAutoClicker
             bool onlyRoblox,
             bool bgClick,
             bool autoRush,
+            bool autoClose,
             bool fromHotkey,
             Point startCursor,
             CancellationToken token)
@@ -1574,6 +1620,7 @@ namespace RobloxAutoClicker
                 long nextClickAt = sw.ElapsedMilliseconds;
                 long lastRebirthCheckAt = -checkEveryMs;
                 long lastRushClickedAt = -10000;
+                long lastCloseClickedAt = -5000;
                 bool positionedForTrain = false;
 
                 while (!token.IsCancellationRequested)
@@ -1677,6 +1724,44 @@ namespace RobloxAutoClicker
                                 continue;
                             }
 
+                            if (autoClose && (nowMs - lastCloseClickedAt >= 1500))
+                            {
+                                Rectangle dailyCloseR = RebirthDetector.GetNormalizedRect(
+                                    clientRect, RebirthDetector.DailyCloseX0, RebirthDetector.DailyCloseY0,
+                                    RebirthDetector.DailyCloseX1, RebirthDetector.DailyCloseY1);
+                                Rectangle profileCloseR = RebirthDetector.GetNormalizedRect(
+                                    clientRect, RebirthDetector.ProfileCloseX0, RebirthDetector.ProfileCloseY0,
+                                    RebirthDetector.ProfileCloseX1, RebirthDetector.ProfileCloseY1);
+
+                                double dailyCloseRatio = RebirthDetector.ComputeCloseRatioOnScreen(dailyCloseR);
+                                double profileCloseRatio = (dailyCloseRatio >= RebirthDetector.CloseThreshold)
+                                    ? 0.0
+                                    : RebirthDetector.ComputeCloseRatioOnScreen(profileCloseR);
+
+                                if (dailyCloseRatio >= RebirthDetector.CloseThreshold || profileCloseRatio >= RebirthDetector.CloseThreshold)
+                                {
+                                    bool isDaily = (dailyCloseRatio >= RebirthDetector.CloseThreshold);
+                                    Rectangle targetCloseR = isDaily ? dailyCloseR : profileCloseR;
+                                    liveStatusState = 2;
+                                    liveStatusText = isDaily ? "MENUTUP DAILY REWARD" : "MENUTUP PROFILE";
+                                    liveLogText = isDaily ? "Popup Daily Reward terdeteksi! Menutup..." : "Popup Profile terdeteksi! Menutup...";
+
+                                    if (ClickUiTarget(GetRegionCenter(targetCloseR), token))
+                                    {
+                                        lastCloseClickedAt = sw.ElapsedMilliseconds;
+                                        token.WaitHandle.WaitOne(300);
+
+                                        Point trainBack = ResolveTrainPoint(clientRect, startCursor, fromHotkey);
+                                        NativeMethods.MoveCursorAndNudge(trainBack.X, trainBack.Y);
+                                        positionedForTrain = true;
+                                    }
+
+                                    nextClickAt = sw.ElapsedMilliseconds + 100;
+                                    lastRebirthCheckAt = sw.ElapsedMilliseconds;
+                                    continue;
+                                }
+                            }
+
                             Rectangle bottomRegion = GetBottomRebirthRegion(clientRect);
                             double bottomRatio = RebirthDetector.ComputeGoldRatioOnScreen(bottomRegion);
 
@@ -1741,6 +1826,44 @@ namespace RobloxAutoClicker
                                 nextClickAt = sw.ElapsedMilliseconds + 100;
                                 lastRebirthCheckAt = sw.ElapsedMilliseconds;
                                 continue;
+                            }
+
+                            if (autoClose && (nowMs - lastCloseClickedAt >= 1500))
+                            {
+                                Rectangle dailyCloseR = RebirthDetector.GetNormalizedRect(
+                                    clientRect, RebirthDetector.DailyCloseX0, RebirthDetector.DailyCloseY0,
+                                    RebirthDetector.DailyCloseX1, RebirthDetector.DailyCloseY1);
+                                Rectangle profileCloseR = RebirthDetector.GetNormalizedRect(
+                                    clientRect, RebirthDetector.ProfileCloseX0, RebirthDetector.ProfileCloseY0,
+                                    RebirthDetector.ProfileCloseX1, RebirthDetector.ProfileCloseY1);
+
+                                double dailyCloseRatio = RebirthDetector.ComputeCloseRatioOnScreen(dailyCloseR);
+                                double profileCloseRatio = (dailyCloseRatio >= RebirthDetector.CloseThreshold)
+                                    ? 0.0
+                                    : RebirthDetector.ComputeCloseRatioOnScreen(profileCloseR);
+
+                                if (dailyCloseRatio >= RebirthDetector.CloseThreshold || profileCloseRatio >= RebirthDetector.CloseThreshold)
+                                {
+                                    bool isDaily = (dailyCloseRatio >= RebirthDetector.CloseThreshold);
+                                    Rectangle targetCloseR = isDaily ? dailyCloseR : profileCloseR;
+                                    liveStatusState = 2;
+                                    liveStatusText = isDaily ? "MENUTUP DAILY REWARD" : "MENUTUP PROFILE";
+                                    liveLogText = isDaily ? "Popup Daily Reward terdeteksi! Menutup..." : "Popup Profile terdeteksi! Menutup...";
+
+                                    if (ClickUiTarget(GetRegionCenter(targetCloseR), token))
+                                    {
+                                        lastCloseClickedAt = sw.ElapsedMilliseconds;
+                                        token.WaitHandle.WaitOne(300);
+
+                                        Point trainBack = ResolveTrainPoint(clientRect, startCursor, fromHotkey);
+                                        NativeMethods.MoveCursorAndNudge(trainBack.X, trainBack.Y);
+                                        positionedForTrain = true;
+                                    }
+
+                                    nextClickAt = sw.ElapsedMilliseconds + 100;
+                                    lastRebirthCheckAt = sw.ElapsedMilliseconds;
+                                    continue;
+                                }
                             }
 
                             if (autoRush && (nowMs - lastRushClickedAt >= 5000))
@@ -1883,12 +2006,18 @@ namespace RobloxAutoClicker
                         Rectangle bottomR = RebirthDetector.GetNormalizedRect(full, RebirthDetector.BottomX0, RebirthDetector.BottomY0, RebirthDetector.BottomX1, RebirthDetector.BottomY1);
                         Rectangle popupR = RebirthDetector.GetNormalizedRect(full, RebirthDetector.PopupX0, RebirthDetector.PopupY0, RebirthDetector.PopupX1, RebirthDetector.PopupY1);
                         Rectangle rushR = RebirthDetector.GetNormalizedRect(full, RebirthDetector.RushX0, RebirthDetector.RushY0, RebirthDetector.RushX1, RebirthDetector.RushY1);
+                        Rectangle dailyR = RebirthDetector.GetNormalizedRect(full, RebirthDetector.DailyCloseX0, RebirthDetector.DailyCloseY0, RebirthDetector.DailyCloseX1, RebirthDetector.DailyCloseY1);
+                        Rectangle profileR = RebirthDetector.GetNormalizedRect(full, RebirthDetector.ProfileCloseX0, RebirthDetector.ProfileCloseY0, RebirthDetector.ProfileCloseX1, RebirthDetector.ProfileCloseY1);
                         double br = RebirthDetector.ComputeGoldRatioFromBitmap(bmp, bottomR);
                         double pr = RebirthDetector.ComputeGoldRatioFromBitmap(bmp, popupR);
                         double rr = RebirthDetector.ComputeRushRatioFromBitmap(bmp, rushR);
+                        double dr = RebirthDetector.ComputeCloseRatioFromBitmap(bmp, dailyR);
+                        double pfr = RebirthDetector.ComputeCloseRatioFromBitmap(bmp, profileR);
                         string state = (pr >= RebirthDetector.GoldThreshold) ? "POPUP_REBIRTH" :
+                                       (dr >= RebirthDetector.CloseThreshold) ? "DAILY_CLOSE" :
+                                       (pfr >= RebirthDetector.CloseThreshold) ? "PROFILE_CLOSE" :
                                        (br >= RebirthDetector.GoldThreshold) ? "BOTTOM_REBIRTH" : "NORMAL_TRAINING";
-                        Console.WriteLine(string.Format("IMG {0}: state={1} (bottom={2:P1}, popup={3:P1}, rushReady={4:P1})", i + 1, state, br, pr, rr));
+                        Console.WriteLine(string.Format("IMG {0}: state={1} (bottom={2:P1}, popup={3:P1}, rush={4:P1}, daily={5:P1}, profile={6:P1})", i + 1, state, br, pr, rr, dr, pfr));
                     }
                 }
             }
