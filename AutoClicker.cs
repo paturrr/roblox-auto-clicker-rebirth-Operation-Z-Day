@@ -344,7 +344,7 @@ namespace RobloxAutoClicker
         public const double SafeTrainY = 0.420;
 
         public const double GoldThreshold = 0.40;
-        public const double RushThreshold = 0.04;
+        public const double RushThreshold = 0.06;
         public const double RushCustomThreshold = 0.45;
         public const double CloseThreshold = 0.45;
 
@@ -477,6 +477,8 @@ namespace RobloxAutoClicker
             int total = 0;
             long sumX = 0;
             long sumY = 0;
+            int minRx = cols, maxRx = -1;
+            int minRy = rows, maxRy = -1;
 
             for (int r = 0; r < rows; r++)
             {
@@ -493,12 +495,28 @@ namespace RobloxAutoClicker
                         hits++;
                         sumX += x;
                         sumY += y;
+                        if (c < minRx) minRx = c;
+                        if (c > maxRx) maxRx = c;
+                        if (r < minRy) minRy = r;
+                        if (r > maxRy) maxRy = r;
                     }
                 }
             }
 
             if (hits > 0)
             {
+                // Reject wide/scattered 3D background glow when scanning the wide uncalibrated area.
+                bool isWideSearch = (clipped.Width >= 60 && clipped.Height >= 45);
+                if (isWideSearch)
+                {
+                    int bw = maxRx - minRx + 1;
+                    int bh = maxRy - minRy + 1;
+                    double density = (double)hits / (bw * bh);
+                    if (bw > 16 || bh > 10 || density < 0.30)
+                    {
+                        return 0.0;
+                    }
+                }
                 centroid = new Point(screenOffset.X + (int)(sumX / hits), screenOffset.Y + (int)(sumY / hits));
             }
             return total > 0 ? ((double)hits / total) : 0.0;
@@ -1710,7 +1728,7 @@ namespace RobloxAutoClicker
                 Stopwatch sw = Stopwatch.StartNew();
                 long nextClickAt = sw.ElapsedMilliseconds;
                 long lastRebirthCheckAt = -checkEveryMs;
-                long lastRushClickedAt = -10000;
+                long rushCooldownUntil = 0;
                 long lastCloseClickedAt = -5000;
                 bool positionedForTrain = false;
 
@@ -1919,7 +1937,7 @@ namespace RobloxAutoClicker
                                 continue;
                             }
 
-                            if (autoRush && (nowMs - lastRushClickedAt >= 5000))
+                            if (autoRush && (nowMs >= rushCooldownUntil))
                             {
                                 Rectangle rushRegion = GetStrengthRushRegion(clientRect);
                                 Point rushCentroid;
@@ -1940,9 +1958,21 @@ namespace RobloxAutoClicker
 
                                     if (ClickUiTargetAndRestore(rushCenter, token))
                                     {
-                                        lastRushClickedAt = sw.ElapsedMilliseconds;
-                                        liveLogText = "Strength Rush +10X diaktifkan! Lanjut training...";
-                                        token.WaitHandle.WaitOne(350);
+                                        token.WaitHandle.WaitOne(450);
+
+                                        Point dummyCentroid;
+                                        double afterRatio = RebirthDetector.ComputeRushTargetOnScreen(rushRegion, out dummyCentroid);
+                                        if (afterRatio >= threshold)
+                                        {
+                                            // Button is still there (e.g. WATCH AD or failed claim): back off 60s to prevent spamming
+                                            rushCooldownUntil = sw.ElapsedMilliseconds + 60000;
+                                            liveLogText = "Strength Rush belum berubah, jeda 60 detik (anti-spam).";
+                                        }
+                                        else
+                                        {
+                                            rushCooldownUntil = sw.ElapsedMilliseconds + 15000;
+                                            liveLogText = "Strength Rush +10X diaktifkan! Lanjut training...";
+                                        }
                                     }
 
                                     nextClickAt = sw.ElapsedMilliseconds + 100;
