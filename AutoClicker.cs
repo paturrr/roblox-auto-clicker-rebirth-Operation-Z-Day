@@ -588,7 +588,6 @@ namespace RobloxAutoClicker
         public int MouseButtonIndex = 0; // 0 = Left, 1 = Right
         public bool OnlyWhenRobloxActive = true;
         public bool BackgroundClick = false;
-        public bool AutoStrengthRush = true;
         public bool AutoClosePopups = true;
         public bool TopMost = false;
         public string MonitorDeviceName = "";
@@ -619,7 +618,6 @@ namespace RobloxAutoClicker
                 lines.Add("MouseButtonIndex=" + MouseButtonIndex);
                 lines.Add("OnlyWhenRobloxActive=" + (OnlyWhenRobloxActive ? "1" : "0"));
                 lines.Add("BackgroundClick=" + (BackgroundClick ? "1" : "0"));
-                lines.Add("AutoStrengthRush=" + (AutoStrengthRush ? "1" : "0"));
                 lines.Add("AutoClosePopups=" + (AutoClosePopups ? "1" : "0"));
                 lines.Add("TopMost=" + (TopMost ? "1" : "0"));
                 lines.Add("MonitorDeviceName=" + (MonitorDeviceName ?? ""));
@@ -673,7 +671,6 @@ namespace RobloxAutoClicker
                     else if (key == "MouseButtonIndex" && int.TryParse(val, out n) && (n == 0 || n == 1)) cfg.MouseButtonIndex = n;
                     else if (key == "OnlyWhenRobloxActive") cfg.OnlyWhenRobloxActive = (val == "1");
                     else if (key == "BackgroundClick") cfg.BackgroundClick = (val == "1");
-                    else if (key == "AutoStrengthRush") cfg.AutoStrengthRush = (val == "1");
                     else if (key == "AutoClosePopups") cfg.AutoClosePopups = (val == "1");
                     else if (key == "TopMost") cfg.TopMost = (val == "1");
                     else if (key == "MonitorDeviceName") cfg.MonitorDeviceName = val;
@@ -724,7 +721,6 @@ namespace RobloxAutoClicker
         private List<string> monitorDevices = new List<string>();
         private CheckBox onlyRobloxCheck;
         private CheckBox backgroundClickCheck;
-        private CheckBox autoStrengthRushCheck;
         private CheckBox autoClosePopupsCheck;
         private CheckBox topMostCheck;
         private Button hotkeyButton;
@@ -765,7 +761,7 @@ namespace RobloxAutoClicker
         private void InitializeUI()
         {
             this.Text = "Auto Clicker + Auto Rebirth V3 (Alt + V)";
-            this.ClientSize = new Size(380, 634);
+            this.ClientSize = new Size(380, 608);
             this.KeyPreview = true;
             this.KeyDown += MainForm_KeyDown;
             this.FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -932,15 +928,6 @@ namespace RobloxAutoClicker
 
             y += 26;
 
-            autoStrengthRushCheck = new CheckBox();
-            autoStrengthRushCheck.Text = "Auto Strength Rush (+10X) saat siap";
-            autoStrengthRushCheck.Location = new Point(18, y);
-            autoStrengthRushCheck.Size = new Size(346, 24);
-            autoStrengthRushCheck.CheckedChanged += SettingsChanged;
-            this.Controls.Add(autoStrengthRushCheck);
-
-            y += 26;
-
             autoClosePopupsCheck = new CheckBox();
             autoClosePopupsCheck.Text = "Auto Close Popup (Daily / Profile)";
             autoClosePopupsCheck.Location = new Point(18, y);
@@ -1099,7 +1086,6 @@ namespace RobloxAutoClicker
                 PopulateMonitors(config.MonitorDeviceName);
                 onlyRobloxCheck.Checked = config.OnlyWhenRobloxActive;
                 backgroundClickCheck.Checked = config.BackgroundClick;
-                autoStrengthRushCheck.Checked = config.AutoStrengthRush;
                 autoClosePopupsCheck.Checked = config.AutoClosePopups;
                 topMostCheck.Checked = config.TopMost;
                 this.TopMost = config.TopMost;
@@ -1213,12 +1199,6 @@ namespace RobloxAutoClicker
         private void SettingsChanged(object sender, EventArgs e)
         {
             if (config == null || isApplyingConfig) return;
-            if (sender == modeCombo && modeCombo.SelectedIndex == 1 && !autoStrengthRushCheck.Checked)
-            {
-                isApplyingConfig = true;
-                autoStrengthRushCheck.Checked = true;
-                isApplyingConfig = false;
-            }
             config.ModeIndex = Math.Max(0, modeCombo.SelectedIndex);
             config.IntervalMs = (int)intervalInput.Value;
             config.MouseButtonIndex = Math.Max(0, buttonCombo.SelectedIndex);
@@ -1227,7 +1207,6 @@ namespace RobloxAutoClicker
                 : "";
             config.OnlyWhenRobloxActive = onlyRobloxCheck.Checked;
             config.BackgroundClick = backgroundClickCheck.Checked;
-            config.AutoStrengthRush = autoStrengthRushCheck.Checked;
             config.AutoClosePopups = autoClosePopupsCheck.Checked;
             config.TopMost = topMostCheck.Checked;
             this.TopMost = config.TopMost;
@@ -1414,7 +1393,7 @@ namespace RobloxAutoClicker
                     : "";
                 bool onlyRoblox = onlyRobloxCheck.Checked;
                 bool bgClick = backgroundClickCheck.Checked;
-                bool autoRush = rushModeSelected || (autoRebirthMode && autoStrengthRushCheck.Checked);
+                bool autoRush = rushModeSelected;
                 bool autoClose = autoClosePopupsCheck.Checked;
 
                 NativeMethods.POINT startCursor;
@@ -1426,7 +1405,6 @@ namespace RobloxAutoClicker
                 intervalInput.Enabled = false;
                 buttonCombo.Enabled = false;
                 monitorCombo.Enabled = false;
-                autoStrengthRushCheck.Enabled = false;
                 autoClosePopupsCheck.Enabled = false;
 
                 liveStatusState = 1;
@@ -1502,7 +1480,6 @@ namespace RobloxAutoClicker
                 intervalInput.Enabled = true;
                 buttonCombo.Enabled = true;
                 monitorCombo.Enabled = true;
-                autoStrengthRushCheck.Enabled = true;
                 autoClosePopupsCheck.Enabled = true;
                 hotkeyButton.Enabled = true;
                 toggleButton.Text = "Mulai (" + FormatHotkey(config.ToggleModifiers, config.ToggleKey) + ")";
