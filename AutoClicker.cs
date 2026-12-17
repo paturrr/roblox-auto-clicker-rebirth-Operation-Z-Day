@@ -471,12 +471,10 @@ namespace RobloxAutoClicker
 
             const int cols = 24;
             const int rows = 16;
-            int hits = 0;
+            int[] rowHits = new int[rows];
+            long[] rowSumX = new long[rows];
+            long[] rowSumY = new long[rows];
             int total = 0;
-            long sumX = 0;
-            long sumY = 0;
-            int minRx = cols, maxRx = -1;
-            int minRy = rows, maxRy = -1;
 
             for (int r = 0; r < rows; r++)
             {
@@ -490,34 +488,48 @@ namespace RobloxAutoClicker
                     total++;
                     if (IsStrengthRushReadyColor(px))
                     {
-                        hits++;
-                        sumX += x;
-                        sumY += y;
-                        if (c < minRx) minRx = c;
-                        if (c > maxRx) maxRx = c;
-                        if (r < minRy) minRy = r;
-                        if (r > maxRy) maxRy = r;
+                        rowHits[r]++;
+                        rowSumX[r] += x;
+                        rowSumY[r] += y;
                     }
                 }
             }
 
-            if (hits > 0)
+            // Find the bottom-most dense horizontal bar (the CLAIM button itself, ignoring STRENGTH RUSH text above it)
+            int bestHits = 0;
+            long bestSumX = 0;
+            long bestSumY = 0;
+            int curHits = 0;
+            long curSumX = 0;
+            long curSumY = 0;
+
+            for (int r = 0; r < rows; r++)
             {
-                // Reject wide/scattered 3D background glow when scanning the wide uncalibrated area.
-                bool isWideSearch = (clipped.Width >= 60 && clipped.Height >= 45);
-                if (isWideSearch)
+                if (rowHits[r] >= 6)
                 {
-                    int bw = maxRx - minRx + 1;
-                    int bh = maxRy - minRy + 1;
-                    double density = (double)hits / (bw * bh);
-                    if (bw > 20 || bh > 13 || density < 0.20)
+                    curHits += rowHits[r];
+                    curSumX += rowSumX[r];
+                    curSumY += rowSumY[r];
+                    if (curHits >= bestHits)
                     {
-                        return 0.0;
+                        bestHits = curHits;
+                        bestSumX = curSumX;
+                        bestSumY = curSumY;
                     }
                 }
-                centroid = new Point(screenOffset.X + (int)(sumX / hits), screenOffset.Y + (int)(sumY / hits));
+                else
+                {
+                    curHits = 0;
+                    curSumX = 0;
+                    curSumY = 0;
+                }
             }
-            return total > 0 ? ((double)hits / total) : 0.0;
+
+            if (bestHits > 0)
+            {
+                centroid = new Point(screenOffset.X + (int)(bestSumX / bestHits), screenOffset.Y + (int)(bestSumY / bestHits));
+            }
+            return total > 0 ? ((double)bestHits / total) : 0.0;
         }
 
         public static double ComputeRushTargetOnScreen(Rectangle screenRegion, out Point centroid)
