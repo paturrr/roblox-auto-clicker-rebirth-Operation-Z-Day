@@ -314,10 +314,10 @@ namespace RobloxAutoClicker
     internal static class RebirthDetector
     {
         // Normalized regions measured from the game's UI (works across resolutions/window sizes)
-        public const double BottomX0 = 0.345;
-        public const double BottomY0 = 0.908;
-        public const double BottomX1 = 0.444;
-        public const double BottomY1 = 0.953;
+        public const double BottomX0 = 0.600;
+        public const double BottomY0 = 0.755;
+        public const double BottomX1 = 0.720;
+        public const double BottomY1 = 0.950;
 
         public const double PopupX0 = 0.386;
         public const double PopupY0 = 0.662;
@@ -590,7 +590,7 @@ namespace RobloxAutoClicker
 
         private void InitializeUI()
         {
-            this.Text = "Auto Clicker + Auto Rebirth (Alt + V)";
+            this.Text = "Auto Clicker + Auto Rebirth V2 (Alt + V)";
             this.ClientSize = new Size(380, 582);
             this.KeyPreview = true;
             this.KeyDown += MainForm_KeyDown;
@@ -935,6 +935,7 @@ namespace RobloxAutoClicker
                 hotkeyBadgeLabel.ForeColor = Color.FromArgb(175, 175, 195);
             }
             toggleButton.Text = isRunning ? ("Berhenti (" + hk + ")") : ("Mulai (" + hk + ")");
+            this.Text = "Auto Clicker + Auto Rebirth V2 (" + hk + ")";
         }
 
         private void HotkeyButton_Click(object sender, EventArgs e)
