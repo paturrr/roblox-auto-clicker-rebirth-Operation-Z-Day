@@ -1593,18 +1593,25 @@ namespace RobloxAutoClicker
             return !token.IsCancellationRequested;
         }
 
-        private bool ClickUiTargetSilent(IntPtr robloxHwnd, Point target, CancellationToken token, out bool movedCursor)
+        private bool ClickUiTargetAndRestore(Point target, CancellationToken token)
         {
-            IntPtr hWnd = robloxHwnd != IntPtr.Zero ? robloxHwnd : NativeMethods.FindRobloxWindow();
-            if (hWnd != IntPtr.Zero)
+            NativeMethods.POINT prev;
+            bool hasPrev = NativeMethods.GetCursorPos(out prev);
+
+            if (!ClickUiTarget(target, token))
             {
-                movedCursor = false;
-                SendBackgroundClick(hWnd, false, target, 35, token);
-                return !token.IsCancellationRequested;
+                if (hasPrev)
+                {
+                    NativeMethods.SetCursorPos(prev.X, prev.Y);
+                }
+                return false;
             }
 
-            movedCursor = true;
-            return ClickUiTarget(target, token);
+            if (hasPrev)
+            {
+                NativeMethods.SetCursorPos(prev.X, prev.Y);
+            }
+            return true;
         }
 
         private void SendBackgroundClick(IntPtr hWnd, bool useRightClick, Point screenPoint, int holdMs, CancellationToken token)
@@ -1925,26 +1932,17 @@ namespace RobloxAutoClicker
                                 {
                                     liveStatusState = 2;
                                     liveStatusText = "AKTIF — STRENGTH RUSH +10X";
-                                    liveLogText = "Strength Rush +10X siap! Mengklik CLAIM (tanpa geser kursor)...";
+                                    liveLogText = "Strength Rush +10X siap! Mengklik CLAIM...";
 
                                     Point rushCenter = config.HasCustomStrengthRush
                                         ? config.CustomStrengthRush
                                         : rushCentroid;
 
-                                    IntPtr targetHwnd = robloxFocused ? fg : NativeMethods.FindRobloxWindow();
-                                    bool movedCursor;
-                                    if (ClickUiTargetSilent(targetHwnd, rushCenter, token, out movedCursor))
+                                    if (ClickUiTargetAndRestore(rushCenter, token))
                                     {
                                         lastRushClickedAt = sw.ElapsedMilliseconds;
                                         liveLogText = "Strength Rush +10X diaktifkan! Lanjut training...";
                                         token.WaitHandle.WaitOne(350);
-
-                                        if (movedCursor)
-                                        {
-                                            Point trainBack = ResolveTrainPoint(clientRect, startCursor, fromHotkey);
-                                            NativeMethods.MoveCursorAndNudge(trainBack.X, trainBack.Y);
-                                            positionedForTrain = true;
-                                        }
                                     }
 
                                     nextClickAt = sw.ElapsedMilliseconds + 100;
