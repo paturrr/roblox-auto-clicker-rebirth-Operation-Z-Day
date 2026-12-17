@@ -657,7 +657,7 @@ namespace RobloxAutoClicker
 
                     if (key == "IntervalMs" && int.TryParse(val, out n) && n >= 10 && n <= 60000) cfg.IntervalMs = n;
                     else if (key == "CheckIntervalMs" && int.TryParse(val, out n) && n >= 80 && n <= 5000) cfg.CheckIntervalMs = n;
-                    else if (key == "ModeIndex" && int.TryParse(val, out n) && (n == 0 || n == 1)) cfg.ModeIndex = n;
+                    else if (key == "ModeIndex" && int.TryParse(val, out n) && (n >= 0 && n <= 2)) cfg.ModeIndex = n;
                     else if (key == "MouseButtonIndex" && int.TryParse(val, out n) && (n == 0 || n == 1)) cfg.MouseButtonIndex = n;
                     else if (key == "OnlyWhenRobloxActive") cfg.OnlyWhenRobloxActive = (val == "1");
                     else if (key == "BackgroundClick") cfg.BackgroundClick = (val == "1");
@@ -803,6 +803,7 @@ namespace RobloxAutoClicker
             modeCombo = new ComboBox();
             modeCombo.DropDownStyle = ComboBoxStyle.DropDownList;
             modeCombo.Items.Add("Auto Train + Auto Rebirth");
+            modeCombo.Items.Add("Auto Train + Auto Rebirth + Rush");
             modeCombo.Items.Add("Auto Click Biasa (di kursor)");
             modeCombo.Location = new Point(148, y);
             modeCombo.Size = new Size(216, 26);
@@ -1200,6 +1201,12 @@ namespace RobloxAutoClicker
         private void SettingsChanged(object sender, EventArgs e)
         {
             if (config == null || isApplyingConfig) return;
+            if (sender == modeCombo && modeCombo.SelectedIndex == 1 && !autoStrengthRushCheck.Checked)
+            {
+                isApplyingConfig = true;
+                autoStrengthRushCheck.Checked = true;
+                isApplyingConfig = false;
+            }
             config.ModeIndex = Math.Max(0, modeCombo.SelectedIndex);
             config.IntervalMs = (int)intervalInput.Value;
             config.MouseButtonIndex = Math.Max(0, buttonCombo.SelectedIndex);
@@ -1386,7 +1393,8 @@ namespace RobloxAutoClicker
                     return;
                 }
 
-                bool autoRebirthMode = (modeCombo.SelectedIndex == 0);
+                bool autoRebirthMode = (modeCombo.SelectedIndex == 0 || modeCombo.SelectedIndex == 1);
+                bool rushModeSelected = (modeCombo.SelectedIndex == 1);
                 int intervalMs = (int)intervalInput.Value;
                 bool useRightClick = (buttonCombo.SelectedIndex == 1);
                 string targetMonitor = (monitorCombo.SelectedIndex >= 0 && monitorCombo.SelectedIndex < monitorDevices.Count)
@@ -1394,7 +1402,7 @@ namespace RobloxAutoClicker
                     : "";
                 bool onlyRoblox = onlyRobloxCheck.Checked;
                 bool bgClick = backgroundClickCheck.Checked;
-                bool autoRush = autoStrengthRushCheck.Checked;
+                bool autoRush = rushModeSelected || (autoRebirthMode && autoStrengthRushCheck.Checked);
                 bool autoClose = autoClosePopupsCheck.Checked;
 
                 NativeMethods.POINT startCursor;
@@ -1410,12 +1418,16 @@ namespace RobloxAutoClicker
                 autoClosePopupsCheck.Enabled = false;
 
                 liveStatusState = 1;
-                liveStatusText = autoRebirthMode
-                    ? string.Format("AKTIF — AUTO REBIRTH ({0} ms)", intervalMs)
-                    : string.Format("AKTIF ({0} ms)", intervalMs);
-                liveLogText = autoRebirthMode
-                    ? "Auto Train + Auto Rebirth berjalan..."
-                    : "Auto Click berjalan...";
+                liveStatusText = rushModeSelected
+                    ? string.Format("AKTIF — AUTO REBIRTH + RUSH ({0} ms)", intervalMs)
+                    : autoRebirthMode
+                        ? string.Format("AKTIF — AUTO REBIRTH ({0} ms)", intervalMs)
+                        : string.Format("AKTIF ({0} ms)", intervalMs);
+                liveLogText = rushModeSelected
+                    ? "Auto Train + Auto Rebirth + Rush berjalan..."
+                    : autoRebirthMode
+                        ? "Auto Train + Auto Rebirth berjalan..."
+                        : "Auto Click berjalan...";
 
                 toggleButton.Text = "Berhenti (" + FormatHotkey(config.ToggleModifiers, config.ToggleKey) + ")";
                 toggleButton.BackColor = Color.FromArgb(215, 65, 65);
