@@ -1,8 +1,8 @@
-# Roblox Auto Clicker + Auto Rebirth (V3)
+# Roblox Auto Clicker + Auto Rebirth (V2.5)
 
 Auto clicker ringan untuk Windows (tanpa perlu install Python/library tambahan) menggunakan PowerShell + C# in-memory atau compile lokal via `build.bat`.
 
-## Fitur V3
+## Fitur V2.5
 - **Auto Train + Auto Rebirth**: klik cepat (default `50 ms`, bisa custom) dan otomatis mendeteksi tombol emas `REBIRTH!` bawah maupun popup konfirmasi `REBIRTH!`.
 - **Auto Strength Rush (+10X)**: otomatis mengaktifkan tombol `+10X STRENGTH RUSH` saat cooldown habis dan kembali ke posisi training.
 - **Custom Hotkey**: tombol Play/Stop (default `Alt + V`) dapat diganti langsung dari UI.
