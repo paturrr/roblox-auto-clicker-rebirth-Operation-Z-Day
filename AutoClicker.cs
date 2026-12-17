@@ -1593,6 +1593,20 @@ namespace RobloxAutoClicker
             return !token.IsCancellationRequested;
         }
 
+        private bool ClickUiTargetSilent(IntPtr robloxHwnd, Point target, CancellationToken token, out bool movedCursor)
+        {
+            IntPtr hWnd = robloxHwnd != IntPtr.Zero ? robloxHwnd : NativeMethods.FindRobloxWindow();
+            if (hWnd != IntPtr.Zero)
+            {
+                movedCursor = false;
+                SendBackgroundClick(hWnd, false, target, 35, token);
+                return !token.IsCancellationRequested;
+            }
+
+            movedCursor = true;
+            return ClickUiTarget(target, token);
+        }
+
         private void SendBackgroundClick(IntPtr hWnd, bool useRightClick, Point screenPoint, int holdMs, CancellationToken token)
         {
             NativeMethods.RECT cr;
@@ -1898,44 +1912,6 @@ namespace RobloxAutoClicker
                                 continue;
                             }
 
-                            if (autoClose && (nowMs - lastCloseClickedAt >= 1500))
-                            {
-                                Rectangle dailyCloseR = RebirthDetector.GetNormalizedRect(
-                                    clientRect, RebirthDetector.DailyCloseX0, RebirthDetector.DailyCloseY0,
-                                    RebirthDetector.DailyCloseX1, RebirthDetector.DailyCloseY1);
-                                Rectangle profileCloseR = RebirthDetector.GetNormalizedRect(
-                                    clientRect, RebirthDetector.ProfileCloseX0, RebirthDetector.ProfileCloseY0,
-                                    RebirthDetector.ProfileCloseX1, RebirthDetector.ProfileCloseY1);
-
-                                double dailyCloseRatio = RebirthDetector.ComputeCloseRatioOnScreen(dailyCloseR);
-                                double profileCloseRatio = (dailyCloseRatio >= RebirthDetector.CloseThreshold)
-                                    ? 0.0
-                                    : RebirthDetector.ComputeCloseRatioOnScreen(profileCloseR);
-
-                                if (dailyCloseRatio >= RebirthDetector.CloseThreshold || profileCloseRatio >= RebirthDetector.CloseThreshold)
-                                {
-                                    bool isDaily = (dailyCloseRatio >= RebirthDetector.CloseThreshold);
-                                    Rectangle targetCloseR = isDaily ? dailyCloseR : profileCloseR;
-                                    liveStatusState = 2;
-                                    liveStatusText = isDaily ? "MENUTUP DAILY REWARD" : "MENUTUP PROFILE";
-                                    liveLogText = isDaily ? "Popup Daily Reward terdeteksi! Menutup..." : "Popup Profile terdeteksi! Menutup...";
-
-                                    if (ClickUiTarget(GetRegionCenter(targetCloseR), token))
-                                    {
-                                        lastCloseClickedAt = sw.ElapsedMilliseconds;
-                                        token.WaitHandle.WaitOne(300);
-
-                                        Point trainBack = ResolveTrainPoint(clientRect, startCursor, fromHotkey);
-                                        NativeMethods.MoveCursorAndNudge(trainBack.X, trainBack.Y);
-                                        positionedForTrain = true;
-                                    }
-
-                                    nextClickAt = sw.ElapsedMilliseconds + 100;
-                                    lastRebirthCheckAt = sw.ElapsedMilliseconds;
-                                    continue;
-                                }
-                            }
-
                             if (autoRush && (nowMs - lastRushClickedAt >= 5000))
                             {
                                 Rectangle rushRegion = GetStrengthRushRegion(clientRect);
@@ -1949,21 +1925,26 @@ namespace RobloxAutoClicker
                                 {
                                     liveStatusState = 2;
                                     liveStatusText = "AKTIF — STRENGTH RUSH +10X";
-                                    liveLogText = "Strength Rush +10X siap! Mengklik CLAIM...";
+                                    liveLogText = "Strength Rush +10X siap! Mengklik CLAIM (tanpa geser kursor)...";
 
                                     Point rushCenter = config.HasCustomStrengthRush
                                         ? config.CustomStrengthRush
                                         : rushCentroid;
 
-                                    if (ClickUiTarget(rushCenter, token))
+                                    IntPtr targetHwnd = robloxFocused ? fg : NativeMethods.FindRobloxWindow();
+                                    bool movedCursor;
+                                    if (ClickUiTargetSilent(targetHwnd, rushCenter, token, out movedCursor))
                                     {
                                         lastRushClickedAt = sw.ElapsedMilliseconds;
                                         liveLogText = "Strength Rush +10X diaktifkan! Lanjut training...";
                                         token.WaitHandle.WaitOne(350);
 
-                                        Point trainBack = ResolveTrainPoint(clientRect, startCursor, fromHotkey);
-                                        NativeMethods.MoveCursorAndNudge(trainBack.X, trainBack.Y);
-                                        positionedForTrain = true;
+                                        if (movedCursor)
+                                        {
+                                            Point trainBack = ResolveTrainPoint(clientRect, startCursor, fromHotkey);
+                                            NativeMethods.MoveCursorAndNudge(trainBack.X, trainBack.Y);
+                                            positionedForTrain = true;
+                                        }
                                     }
 
                                     nextClickAt = sw.ElapsedMilliseconds + 100;
