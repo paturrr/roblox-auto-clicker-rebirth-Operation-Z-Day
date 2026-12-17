@@ -1775,8 +1775,9 @@ namespace RobloxAutoClicker
                     }
                     else
                     {
+                        IntPtr scanHwnd = robloxFocused ? fg : NativeMethods.FindRobloxWindow();
                         Rectangle clientRect;
-                        bool hasClient = NativeMethods.TryGetClientScreenRect(fg, out clientRect);
+                        bool hasClient = NativeMethods.TryGetClientScreenRect(scanHwnd, out clientRect);
                         if (!hasClient)
                         {
                             clientRect = FindSelectedMonitor(targetMonitor).Bounds;
