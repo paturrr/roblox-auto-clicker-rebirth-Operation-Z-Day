@@ -10,7 +10,7 @@ Auto clicker ringan untuk Windows (tanpa perlu install Python/library tambahan) 
 - **Pilih Monitor**: mendukung setup multi-monitor dengan *Per-Monitor DPI Awareness*.
 - **Background Click** & **Hanya aktif saat Roblox fokus** (aman saat `Alt + Tab`).
 - **Always on Top**: jendela dapat dibuat selalu di atas.
-- **Kalibrasi Opsional**: `Alt + 1` (Titik Train), `Alt + 2` (Rebirth Bawah), `Alt + 3` (Rebirth Popup), `Alt + 4` (Strength Rush +10X).
+- **Kalibrasi Opsional**: `Alt + 1` (Titik Train), `Alt + 2` (Rebirth Bawah), `Alt + 3` (Rebirth Popup).
 
 ## Cara Pakai
 1. Download atau clone repository ini (`git clone`).
